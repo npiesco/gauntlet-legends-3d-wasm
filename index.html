@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Gauntlet Legends 3D — Bevy 0.20 WebAssembly (WebGL2)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b101d'/><path d='M16 5l9 7v8l-9 7-9-7v-8z' fill='%23f59e0b'/><path d='M16 9l5 4v5l-5 4-5-4v-5z' fill='%237f1d1d'/></svg>" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -56,8 +57,11 @@
       padding: 10px 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
+      line-height: 1.45;
       white-space: pre-wrap;
       word-break: break-word;
+      max-height: 60vh;
+      overflow-y: auto;
     }
   </style>
 </head>
@@ -71,31 +75,73 @@
   <script type="module">
     const banner = document.getElementById("error-banner");
     const loading = document.getElementById("loading");
+    const canvas = document.getElementById("bevy-canvas");
+    const recentConsoleErrors = [];
+    const origConsoleError = console.error.bind(console);
+    console.error = (...args) => {
+      try {
+        const text = args.map((a) => (typeof a === "string" ? a : String(a))).join(" ");
+        recentConsoleErrors.push(text);
+        if (recentConsoleErrors.length > 6) recentConsoleErrors.shift();
+      } catch (_) {}
+      origConsoleError(...args);
+    };
+
     function isWinitControlFlow(msg) {
       return typeof msg === "string" && msg.includes("Using exceptions for control flow");
     }
     function showError(msg) {
       if (isWinitControlFlow(msg)) return;
+      if (loading) loading.classList.add("hidden");
       if (!banner) return;
+      const details = recentConsoleErrors.length > 0
+        ? "\n\n" + recentConsoleErrors.slice(-3).join("\n\n").slice(0, 1200)
+        : "";
       banner.style.display = "block";
-      banner.textContent = "WASM error: " + msg;
+      banner.textContent = "WASM error: " + msg + details;
     }
     window.addEventListener("error", (e) => showError(e.message || String(e.error || e)));
     window.addEventListener("unhandledrejection", (e) => {
       const m = e.reason && e.reason.message ? e.reason.message : String(e.reason);
       showError(m);
     });
+    if (canvas) {
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        showError("WebGL2 context was lost. Please reload the page or re-enable hardware acceleration.");
+      });
+    }
 
-    try {
-      const mod = await import("./pkg/bevy-gauntlet-legends-3d.js");
-      await mod.default();
-      if (loading) loading.classList.add("hidden");
-    } catch (err) {
-      const msg = err && err.message ? err.message : String(err);
-      if (isWinitControlFlow(msg)) {
+    // Check WebGL2 support on a throwaway canvas so #bevy-canvas stays untouched for wgpu.
+    function hasWebGL2() {
+      try {
+        const probe = document.createElement("canvas");
+        const gl = probe.getContext("webgl2");
+        if (!gl) return false;
+        const ext = gl.getExtension("WEBGL_lose_context");
+        if (ext) ext.loseContext();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (!hasWebGL2()) {
+      showError(
+        "WebGL2 is unavailable in this browser. Enable hardware acceleration (Settings > System), update your browser/GPU driver, or open in a WebGL2-capable browser."
+      );
+    } else {
+      try {
+        const mod = await import("./pkg/bevy-gauntlet-legends-3d.js");
+        await mod.default();
         if (loading) loading.classList.add("hidden");
-      } else {
-        showError(msg);
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (isWinitControlFlow(msg)) {
+          if (loading) loading.classList.add("hidden");
+        } else {
+          showError(msg);
+        }
       }
     }
   </script>
