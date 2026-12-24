@@ -63,6 +63,55 @@
       max-height: 60vh;
       overflow-y: auto;
     }
+    #touch-controls {
+      display: none;
+      position: fixed;
+      inset: auto 0 12px 0;
+      padding: 0 14px;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 50;
+    }
+    @media (max-width: 768px), (pointer: coarse) {
+      #touch-controls { display: flex; }
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 4px;
+      pointer-events: none;
+    }
+    .action-pad {
+      display: grid;
+      grid-template-columns: repeat(2, 58px);
+      grid-template-rows: repeat(2, 46px);
+      gap: 8px;
+      pointer-events: none;
+    }
+    .tc-btn {
+      pointer-events: auto;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.62);
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      touch-action: none;
+      backdrop-filter: blur(4px);
+    }
+    .tc-btn:active, .tc-btn.active {
+      background: rgba(245, 158, 11, 0.72);
+      border-color: #fde68a;
+      color: #0b101d;
+    }
+    .tc-atk { background: rgba(220, 38, 38, 0.72); border-color: rgba(254, 202, 202, 0.6); }
+    .tc-skl { background: rgba(217, 119, 6, 0.72); border-color: rgba(253, 230, 138, 0.6); }
+    .tc-pot { background: rgba(14, 165, 233, 0.72); border-color: rgba(186, 230, 253, 0.6); }
+    .tc-rst { background: rgba(71, 85, 105, 0.72); font-size: 11px; }
+    .dpad-empty { pointer-events: none; }
   </style>
 </head>
 <body>
@@ -72,6 +121,25 @@
   </div>
   <div id="error-banner" role="alert"></div>
   <canvas id="bevy-canvas"></canvas>
+  <div id="touch-controls" aria-label="Touch Controls">
+    <div class="dpad">
+      <div class="dpad-empty"></div>
+      <button type="button" class="tc-btn" data-code="ArrowUp" aria-label="Move Up">&#9650;</button>
+      <div class="dpad-empty"></div>
+      <button type="button" class="tc-btn" data-code="ArrowLeft" aria-label="Move Left">&#9664;</button>
+      <div class="dpad-empty"></div>
+      <button type="button" class="tc-btn" data-code="ArrowRight" aria-label="Move Right">&#9654;</button>
+      <div class="dpad-empty"></div>
+      <button type="button" class="tc-btn" data-code="ArrowDown" aria-label="Move Down">&#9660;</button>
+      <div class="dpad-empty"></div>
+    </div>
+    <div class="action-pad">
+      <button type="button" class="tc-btn tc-skl" data-code="KeyQ" aria-label="Skill">SKL</button>
+      <button type="button" class="tc-btn tc-pot" data-code="KeyE" aria-label="Potion">POT</button>
+      <button type="button" class="tc-btn tc-atk" data-code="Space" aria-label="Attack">ATK</button>
+      <button type="button" class="tc-btn tc-rst" data-code="KeyR" aria-label="Restart">RST</button>
+    </div>
+  </div>
   <script type="module">
     const banner = document.getElementById("error-banner");
     const loading = document.getElementById("loading");
@@ -111,6 +179,43 @@
         showError("WebGL2 context was lost. Please reload the page or re-enable hardware acceleration.");
       });
     }
+
+    // Wire non-blocking mobile touch controls to standard KeyboardEvents on window.
+    function bindTouchControls() {
+      const buttons = document.querySelectorAll("#touch-controls .tc-btn[data-code]");
+      const keyForCode = (code) => {
+        if (code === "Space") return " ";
+        if (code.startsWith("Key")) return code.slice(3).toLowerCase();
+        return code;
+      };
+      const sendKey = (type, code) => {
+        const target = canvas || window;
+        if (canvas && type === "keydown" && document.activeElement !== canvas) {
+          canvas.focus({ preventScroll: true });
+        }
+        target.dispatchEvent(new KeyboardEvent(type, { code, key: keyForCode(code), bubbles: true, cancelable: true }));
+      };
+      for (const btn of buttons) {
+        const code = btn.getAttribute("data-code");
+        const press = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.add("active");
+          sendKey("keydown", code);
+        };
+        const release = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.remove("active");
+          sendKey("keyup", code);
+        };
+        btn.addEventListener("pointerdown", press);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointercancel", release);
+        btn.addEventListener("pointerleave", release);
+      }
+    }
+    bindTouchControls();
 
     // Check WebGL2 support on a throwaway canvas so #bevy-canvas stays untouched for wgpu.
     function hasWebGL2() {
