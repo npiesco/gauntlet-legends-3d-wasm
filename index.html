@@ -67,7 +67,7 @@
       display: none;
       position: fixed;
       inset: auto 0 12px 0;
-      padding: 0 14px;
+      padding: 0 12px;
       justify-content: space-between;
       align-items: flex-end;
       pointer-events: none;
@@ -78,16 +78,16 @@
     }
     .dpad {
       display: grid;
-      grid-template-columns: repeat(3, 46px);
-      grid-template-rows: repeat(3, 46px);
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
       gap: 4px;
       pointer-events: none;
     }
     .action-pad {
       display: grid;
-      grid-template-columns: repeat(2, 58px);
-      grid-template-rows: repeat(2, 46px);
-      gap: 8px;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 6px;
       pointer-events: none;
     }
     .tc-btn {
@@ -97,7 +97,7 @@
       background: rgba(15, 23, 42, 0.62);
       color: #f8fafc;
       font-weight: 800;
-      font-size: 13px;
+      font-size: 12px;
       letter-spacing: 0.04em;
       touch-action: none;
       backdrop-filter: blur(4px);
@@ -107,9 +107,10 @@
       border-color: #fde68a;
       color: #0b101d;
     }
-    .tc-atk { background: rgba(220, 38, 38, 0.72); border-color: rgba(254, 202, 202, 0.6); }
+    .tc-atk { background: rgba(220, 38, 38, 0.72); border-color: rgba(254, 202, 202, 0.6); grid-column: span 2; }
     .tc-skl { background: rgba(217, 119, 6, 0.72); border-color: rgba(253, 230, 138, 0.6); }
     .tc-pot { background: rgba(14, 165, 233, 0.72); border-color: rgba(186, 230, 253, 0.6); }
+    .tc-int { background: rgba(124, 58, 237, 0.74); border-color: rgba(221, 214, 254, 0.65); }
     .tc-rst { background: rgba(71, 85, 105, 0.72); font-size: 11px; }
     .dpad-empty { pointer-events: none; }
   </style>
@@ -134,6 +135,7 @@
       <div class="dpad-empty"></div>
     </div>
     <div class="action-pad">
+      <button type="button" class="tc-btn tc-int" data-code="KeyF" aria-label="Interact">INT</button>
       <button type="button" class="tc-btn tc-skl" data-code="KeyQ" aria-label="Skill">SKL</button>
       <button type="button" class="tc-btn tc-pot" data-code="KeyE" aria-label="Potion">POT</button>
       <button type="button" class="tc-btn tc-atk" data-code="Space" aria-label="Attack">ATK</button>
@@ -180,7 +182,7 @@
       });
     }
 
-    // Wire non-blocking mobile touch controls to standard KeyboardEvents on window.
+    // Wire non-blocking mobile touch controls to standard KeyboardEvents on canvas.
     function bindTouchControls() {
       const buttons = document.querySelectorAll("#touch-controls .tc-btn[data-code]");
       const keyForCode = (code) => {
